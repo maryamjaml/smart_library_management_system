@@ -59,6 +59,7 @@
     function fillDemo(email, pw) {
       document.getElementById("email").value = email;
       document.getElementById("password").value = pw;
+      document.getElementById("loginForm").requestSubmit();
     }
 
     document.getElementById("loginForm").addEventListener("submit", async (e) => {

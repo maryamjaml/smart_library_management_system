@@ -74,7 +74,7 @@ function renderBookCard(b) {
           <div class="text-secondary text-truncate" style="font-size: 0.75rem;">${escapeHtml(b.author)}</div>
           <div class="mt-1 d-flex align-items-center justify-content-between gap-1 flex-wrap">
             ${availabilityBadge(b)}
-            ${b.is_available ? `<button class="btn btn-violet btn-sm py-0 px-2" style="font-size: 0.72rem;" onclick="quickBorrow('${b.id}', '${escapeHtml(b.title)}')">Borrow</button>` : ""}
+            ${b.is_available ? `<button class="btn btn-violet btn-sm py-0 px-2" style="font-size: 0.72rem;" onclick="quickBorrow('${b.id}', '${escapeHtml(b.title)}', this)">Borrow</button>` : ""}
           </div>
         </div>
       </div>
@@ -110,12 +110,24 @@ function appendMessage(role, text, meta = {}) {
   box.scrollTop = box.scrollHeight;
 }
 
-async function quickBorrow(bookId, title) {
+async function quickBorrow(bookId, title, btnEl) {
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = "Borrowing...";
+  }
   try {
     await apiRequest("/api/borrowing/borrow", { method: "POST", body: JSON.stringify({ book_id: bookId }) });
-    showToast(`Borrowed '${title}' successfully!`);
+    showToast(`Borrowed '${title}'! Check Borrowing page for due date.`);
+    if (btnEl) {
+      btnEl.textContent = "Borrowed ✓";
+      btnEl.className = "btn btn-success btn-sm py-0 px-2";
+    }
   } catch (err) {
     showToast(err.message, "danger");
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = "Borrow";
+    }
   }
 }
 
