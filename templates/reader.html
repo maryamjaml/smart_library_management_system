@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Book Reader — Smart Library AI Agent{% endblock %}
+{% block page_title %}Full Book Reader{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <a href="/borrowing" class="btn btn-glass btn-sm"><i class="bi bi-arrow-left me-1"></i>Back to My Borrowed Books</a>
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    <div class="btn-group btn-group-sm" role="group" title="Reading Theme">
+      <button class="btn btn-glass" onclick="setReaderTheme('dark')">Dark</button>
+      <button class="btn btn-glass" onclick="setReaderTheme('sepia')">Sepia</button>
+      <button class="btn btn-glass" onclick="setReaderTheme('light')">Light</button>
+    </div>
+    <div class="btn-group btn-group-sm" role="group" title="Font Size">
+      <button class="btn btn-glass" onclick="changeFont(-1)">A-</button>
+      <button class="btn btn-glass" onclick="changeFont(1)">A+</button>
+    </div>
+    <button class="btn btn-violet btn-sm" id="readerReturnBtn" onclick="returnCurrentBook()"><i class="bi bi-check2-circle me-1"></i>Return Book</button>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Table of Contents Sidebar -->
+  <div class="col-lg-3">
+    <div class="glass-card p-3">
+      <div class="d-flex align-items-center gap-2 mb-3">
+        <img id="rCover" src="" width="48" height="64" class="rounded" style="object-fit: cover;" alt="" />
+        <div class="min-w-0">
+          <div class="fw-bold small text-truncate" id="rTitle">Loading...</div>
+          <div class="text-secondary text-truncate" style="font-size: 0.75rem;" id="rAuthor"></div>
+          <div class="text-secondary" style="font-size: 0.72rem;" id="rDue"></div>
+        </div>
+      </div>
+
+      <div class="progress mb-2" style="height: 6px; background: rgba(255,255,255,0.08);">
+        <div class="progress-bar" id="rProgressBar" style="width: 0%; background: var(--accent-gradient);"></div>
+      </div>
+      <div class="small text-secondary mb-3" id="rProgressLabel">Chapter 1</div>
+
+      <div class="fw-semibold small text-uppercase text-secondary mb-2">Chapters</div>
+      <div class="d-flex flex-column gap-1" id="rChapterList"></div>
+    </div>
+  </div>
+
+  <!-- Reading Pane -->
+  <div class="col-lg-9">
+    <div class="glass-card p-4 p-md-5" id="readerPane" style="min-height: 65vh;">
+      <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom" style="border-color: var(--border-glass) !important;">
+        <span class="badge bg-primary bg-opacity-25 text-primary" id="rCategoryBadge">Category</span>
+        <span class="small text-secondary" id="rChapterCounter"></span>
+      </div>
+
+      <h3 class="fw-bold mb-4" id="rChapterTitle">Loading book...</h3>
+      <div id="rChapterContent" style="font-size: 1.05rem; line-height: 1.85; white-space: pre-line;"></div>
+
+      <div class="d-flex justify-content-between align-items-center mt-5 pt-3 border-top" style="border-color: var(--border-glass) !important;">
+        <button class="btn btn-glass" id="prevChapBtn" onclick="goChapter(currentChapter - 1)">
+          <i class="bi bi-chevron-left me-1"></i>Previous Chapter
+        </button>
+        <button class="btn btn-violet" id="nextChapBtn" onclick="goChapter(currentChapter + 1)">
+          Next Chapter<i class="bi bi-chevron-right ms-1"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const BORROWING_ID = {{ borrowing_id | tojson }};
+let bookData = null;
+let chapters = [];
+let currentChapter = 1;
+let fontSizePx = 17;
+
+function setReaderTheme(mode) {
+  const pane = document.getElementById("readerPane");
+  if (mode === "sepia") {
+    pane.style.background = "#f4ecd8";
+    pane.style.color = "#3b2f1e";
+  } else if (mode === "light") {
+    pane.style.background = "#ffffff";
+    pane.style.color = "#0f172a";
+  } else {
+    pane.style.background = "";
+    pane.style.color = "";
+  }
+}
+
+function changeFont(delta) {
+  fontSizePx = Math.min(24, Math.max(13, fontSizePx + delta));
+  document.getElementById("rChapterContent").style.fontSize = `${fontSizePx}px`;
+}
+
+function renderChapter() {
+  const ch = chapters.find((c) => c.number === currentChapter) || chapters[0];
+  if (!ch) return;
+
+  document.getElementById("rChapterTitle").textContent = ch.title;
+  document.getElementById("rChapterContent").textContent = ch.content;
+  document.getElementById("rChapterCounter").textContent = `Chapter ${ch.number} of ${chapters.length}`;
+
+  const pct = Math.round((ch.number / chapters.length) * 100);
+  document.getElementById("rProgressBar").style.width = `${pct}%`;
+  document.getElementById("rProgressLabel").textContent = `Progress: ${pct}% (${ch.number}/${chapters.length})`;
+
+  document.getElementById("prevChapBtn").disabled = ch.number <= 1;
+  document.getElementById("nextChapBtn").disabled = ch.number >= chapters.length;
+
+  document.getElementById("rChapterList").innerHTML = chapters
+    .map(
+      (c) => `<button class="btn btn-sm text-start ${c.number === ch.number ? "btn-violet" : "btn-glass"}" onclick="goChapter(${c.number})">
+        ${c.number}. ${escapeHtml(c.title)}
+      </button>`
+    )
+    .join("");
+}
+
+async function goChapter(num) {
+  if (num < 1 || num > chapters.length) return;
+  currentChapter = num;
+  renderChapter();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  try {
+    await apiRequest(`/api/borrowing/progress/${BORROWING_ID}`, {
+      method: "POST",
+      body: JSON.stringify({ current_chapter: currentChapter }),
+    });
+  } catch {}
+}
+
+async function returnCurrentBook() {
+  if (!confirm("Return this book now?")) return;
+  try {
+    await apiRequest(`/api/borrowing/return/${BORROWING_ID}`, { method: "POST" });
+    showToast("Book returned successfully!");
+    setTimeout(() => (window.location.href = "/borrowing"), 800);
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  try {
+    const res = await apiRequest(`/api/borrowing/read/${BORROWING_ID}`);
+    bookData = res.book;
+    chapters = res.chapters || [];
+    currentChapter = res.borrowing.current_chapter || 1;
+
+    document.getElementById("rCover").src = bookData.cover_image_url;
+    document.getElementById("rTitle").textContent = bookData.title;
+    document.getElementById("rAuthor").textContent = bookData.author;
+    document.getElementById("rDue").textContent = `Due: ${formatDate(res.borrowing.due_date)}`;
+    document.getElementById("rCategoryBadge").textContent = bookData.category;
+
+    renderChapter();
+  } catch (err) {
+    document.getElementById("rChapterTitle").textContent = "Unable to open book";
+    document.getElementById("rChapterContent").textContent = err.message;
+    showToast(err.message, "danger");
+  }
+});
+</script>
+{% endblock %}

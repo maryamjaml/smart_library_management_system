@@ -142,7 +142,7 @@ async function loadRecords() {
           <td class="small">${formatDate(r.return_date)}</td>
           <td><span class="badge text-bg-${badge} text-uppercase">${escapeHtml(r.status)}</span></td>
           <td class="text-end">
-            ${r.status !== "returned" ? `<button class="btn btn-glass btn-sm me-1" onclick="readBook('${r.id}')"><i class="bi bi-book-half me-1"></i>Read</button><button class="btn btn-violet btn-sm" onclick="returnBook('${r.id}')">Return</button>` : `<span class="text-secondary small">Completed</span>`}
+            ${r.status !== "returned" ? `<a href="/reader/${r.id}" class="btn btn-glass btn-sm me-1"><i class="bi bi-book-half me-1"></i>Read Full Book</a><button class="btn btn-violet btn-sm" onclick="returnBook('${r.id}')">Return</button>` : `<span class="text-secondary small">Completed</span>`}
           </td>
         </tr>`;
       })

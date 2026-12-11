@@ -103,6 +103,10 @@ def create_app(testing: bool = False) -> Flask:
     def page_borrowing():
         return render_template("borrowing.html")
 
+    @app.get("/reader/<borrowing_id>")
+    def page_reader(borrowing_id):
+        return render_template("reader.html", borrowing_id=borrowing_id)
+
     @app.get("/workflow")
     def page_workflow():
         return render_template("workflow.html")

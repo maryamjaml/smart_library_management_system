@@ -97,49 +97,38 @@ def read_borrowed_book(borrowing_id):
         return jsonify({"error": "Book not found in catalog."}), 404
 
     book = serialize_book(book_doc)
-    chapters = [
-        {
-            "number": 1,
-            "title": f"Introduction to {book['title']}",
-            "content": (
-                f"{book['description']} Written by {book['author']} and published by "
-                f"{book['publisher']} ({book['publication_year']}), this volume in "
-                f"{book['category']} builds a strong conceptual and practical foundation."
-            ),
-        },
-        {
-            "number": 2,
-            "title": f"Core Concepts in {book['category']}",
-            "content": (
-                f"In this section, you explore the primary principles, mental models, and "
-                f"hands-on workflows that define {book['category']}. Focus on understanding "
-                f"how each concept applies to real-world academic and engineering problems."
-            ),
-        },
-        {
-            "number": 3,
-            "title": "Applied Examples & Best Practices",
-            "content": (
-                f"Apply what you learned from {book['title']} by working through structured "
-                f"exercises, reviewing common pitfalls, and practicing industry-standard patterns "
-                f"used by practitioners in {book['category']}."
-            ),
-        },
-        {
-            "number": 4,
-            "title": "Summary & Review Checklist",
-            "content": (
-                f"Review key takeaways from {book['title']} (ISBN: {book['isbn']}). "
-                f"Need related material? Ask the Smart Library AI Agent for personalized "
-                f"next-step recommendations in {book['category']}."
-            ),
-        },
-    ]
+    chapters = book_doc.get("chapters")
+    if not chapters:
+        from database.seed import _build_full_chapters
+        chapters = _build_full_chapters(
+            book["title"], book["author"], book["category"], book["description"]
+        )
 
     return jsonify(
         {
-            "borrowing": serialize_borrowing(rec),
+            "borrowing": {**serialize_borrowing(rec), "current_chapter": int(rec.get("current_chapter", 1))},
             "book": book,
             "chapters": chapters,
         }
     ), 200
+
+
+@borrowing_bp.post("/progress/<borrowing_id>")
+@jwt_required()
+def save_reading_progress(borrowing_id):
+    """Save the student's current reading chapter bookmark in MongoDB."""
+    if not ObjectId.is_valid(borrowing_id):
+        return jsonify({"error": "Invalid borrowing record ID."}), 400
+    user_id = get_jwt_identity()
+    data = request.get_json(silent=True) or {}
+    chapter = max(1, int(data.get("current_chapter", 1)))
+    db = get_db()
+    rec = db.borrowing_records.find_one({"_id": ObjectId(borrowing_id)})
+    if not rec:
+        return jsonify({"error": "Borrowing record not found."}), 404
+    if str(rec["user_id"]) != str(user_id):
+        return jsonify({"error": "Access denied."}), 403
+    db.borrowing_records.update_one(
+        {"_id": ObjectId(borrowing_id)}, {"$set": {"current_chapter": chapter}}
+    )
+    return jsonify({"message": "Reading progress saved.", "current_chapter": chapter}), 200

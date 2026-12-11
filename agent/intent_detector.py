@@ -9,17 +9,39 @@ from config import Config
 logger = logging.getLogger(__name__)
 
 KNOWN_CATEGORIES = [
+    "English Novels",
+    "Urdu Literature",
+    "Story Books",
+    "History & Islamic",
+    "Science & Self-Help",
     "Python Programming",
     "Artificial Intelligence",
     "Web Development",
     "Data Science",
-    "Algorithms & Systems",
     "Databases",
-    "Cybersecurity",
-    "Software Engineering",
 ]
 
 CATEGORY_ALIASES = {
+    "english novel": "English Novels",
+    "english novels": "English Novels",
+    "novel": "English Novels",
+    "novels": "English Novels",
+    "fiction": "English Novels",
+    "urdu": "Urdu Literature",
+    "urdu novel": "Urdu Literature",
+    "urdu novels": "Urdu Literature",
+    "urdu literature": "Urdu Literature",
+    "story": "Story Books",
+    "stories": "Story Books",
+    "story book": "Story Books",
+    "story books": "Story Books",
+    "history": "History & Islamic",
+    "islamic": "History & Islamic",
+    "seerat": "History & Islamic",
+    "science": "Science & Self-Help",
+    "self-help": "Science & Self-Help",
+    "self help": "Science & Self-Help",
+    "habits": "Science & Self-Help",
     "python": "Python Programming",
     "ai": "Artificial Intelligence",
     "artificial intelligence": "Artificial Intelligence",
@@ -143,7 +165,7 @@ def detect_intent_rule_based(message: str) -> Dict[str, Any]:
     elif any(k in lower for k in ["category", "categories", "browse"]):
         intent = "category_search"
         operation = "Search books by category"
-    elif any(k in lower for k in ["find", "search", "book", "books", "python", "javascript", "ai", "web", "database", "algorithm", "security", "data"]):
+    elif any(k in lower for k in ["find", "search", "book", "books", "novel", "novels", "urdu", "story", "stories", "english", "history", "islamic", "science", "python", "javascript", "ai", "web", "database", "algorithm", "security", "data"]):
         intent = "book_search"
         operation = "Search library catalog"
     else:
