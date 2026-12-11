@@ -75,6 +75,21 @@
     </div>
   </div>
 </div>
+<!-- Book Reader Modal -->
+<div class="modal fade" id="bookReaderModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-xl">
+    <div class="modal-content glass-card" style="background: var(--bg-card-solid);">
+      <div class="modal-header border-bottom" style="border-color: var(--border-glass) !important;">
+        <div>
+          <h5 class="modal-title fw-bold mb-0" id="readerTitle">Book Reader</h5>
+          <div class="small text-secondary" id="readerMeta"></div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="readerBody"></div>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -127,11 +142,48 @@ async function loadRecords() {
           <td class="small">${formatDate(r.return_date)}</td>
           <td><span class="badge text-bg-${badge} text-uppercase">${escapeHtml(r.status)}</span></td>
           <td class="text-end">
-            ${r.status !== "returned" ? `<button class="btn btn-violet btn-sm" onclick="returnBook('${r.id}')">Return</button>` : `<span class="text-secondary small">Completed</span>`}
+            ${r.status !== "returned" ? `<button class="btn btn-glass btn-sm me-1" onclick="readBook('${r.id}')"><i class="bi bi-book-half me-1"></i>Read</button><button class="btn btn-violet btn-sm" onclick="returnBook('${r.id}')">Return</button>` : `<span class="text-secondary small">Completed</span>`}
           </td>
         </tr>`;
       })
       .join("");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function readBook(borrowingId) {
+  try {
+    const res = await apiRequest(`/api/borrowing/read/${borrowingId}`);
+    const b = res.book;
+    const brw = res.borrowing;
+    const chapters = res.chapters || [];
+
+    document.getElementById("readerTitle").textContent = b.title;
+    document.getElementById("readerMeta").textContent = `${b.author} · ${b.category} · Due: ${formatDate(brw.due_date)}`;
+    document.getElementById("readerBody").innerHTML = `
+      <div class="row g-4">
+        <div class="col-md-3 text-center">
+          <img src="${escapeHtml(b.cover_image_url)}" class="img-fluid rounded-3 mb-3" style="max-height: 240px;" alt="" />
+          <div class="small text-secondary mb-2">ISBN: <span class="font-mono">${escapeHtml(b.isbn)}</span></div>
+          <div class="small text-secondary mb-3">${escapeHtml(b.publisher)} (${b.publication_year})</div>
+          <a href="/chat" class="btn btn-violet btn-sm w-100"><i class="bi bi-robot me-1"></i>Ask AI About This Book</a>
+        </div>
+        <div class="col-md-9">
+          <div class="d-flex flex-column gap-3">
+            ${chapters
+              .map(
+                (ch) => `
+              <div class="p-3 rounded-3 border" style="background: rgba(255,255,255,0.03); border-color: var(--border-glass) !important;">
+                <div class="fw-bold text-primary mb-1">Chapter ${ch.number}: ${escapeHtml(ch.title)}</div>
+                <p class="mb-0 small" style="line-height: 1.7;">${escapeHtml(ch.content)}</p>
+              </div>`
+              )
+              .join("")}
+          </div>
+        </div>
+      </div>`;
+    new bootstrap.Modal(document.getElementById("bookReaderModal")).show();
   } catch (err) {
     showToast(err.message, "danger");
   }

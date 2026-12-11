@@ -1,7 +1,11 @@
 """Borrowing and returning routes."""
 
+from bson import ObjectId
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt, get_jwt_identity, jwt_required
+from database.connection import get_db
+from models.book_model import serialize_book
+from models.borrowing_model import serialize_borrowing
 from routes.decorators import admin_required
 from services import borrowing_service
 
@@ -66,3 +70,76 @@ def all_borrowings():
 def overdue_borrowings():
     records = borrowing_service.get_overdue_borrowings()
     return jsonify({"records": records}), 200
+
+
+@borrowing_bp.get("/read/<borrowing_id>")
+@jwt_required()
+def read_borrowed_book(borrowing_id):
+    """Return full book details and readable study chapters for an active borrowed book."""
+    if not ObjectId.is_valid(borrowing_id):
+        return jsonify({"error": "Invalid borrowing record ID."}), 400
+
+    user_id = get_jwt_identity()
+    is_admin = get_jwt().get("role") == "admin"
+    db = get_db()
+    rec = db.borrowing_records.find_one({"_id": ObjectId(borrowing_id)})
+    if not rec:
+        return jsonify({"error": "Borrowing record not found."}), 404
+
+    if not is_admin and str(rec["user_id"]) != str(user_id):
+        return jsonify({"error": "You can only read books from your own borrowing records."}), 403
+
+    if rec.get("return_date") is not None or rec.get("status") == "returned":
+        return jsonify({"error": "This book has already been returned. Borrow it again to read."}), 400
+
+    book_doc = db.books.find_one({"_id": rec["book_id"]})
+    if not book_doc:
+        return jsonify({"error": "Book not found in catalog."}), 404
+
+    book = serialize_book(book_doc)
+    chapters = [
+        {
+            "number": 1,
+            "title": f"Introduction to {book['title']}",
+            "content": (
+                f"{book['description']} Written by {book['author']} and published by "
+                f"{book['publisher']} ({book['publication_year']}), this volume in "
+                f"{book['category']} builds a strong conceptual and practical foundation."
+            ),
+        },
+        {
+            "number": 2,
+            "title": f"Core Concepts in {book['category']}",
+            "content": (
+                f"In this section, you explore the primary principles, mental models, and "
+                f"hands-on workflows that define {book['category']}. Focus on understanding "
+                f"how each concept applies to real-world academic and engineering problems."
+            ),
+        },
+        {
+            "number": 3,
+            "title": "Applied Examples & Best Practices",
+            "content": (
+                f"Apply what you learned from {book['title']} by working through structured "
+                f"exercises, reviewing common pitfalls, and practicing industry-standard patterns "
+                f"used by practitioners in {book['category']}."
+            ),
+        },
+        {
+            "number": 4,
+            "title": "Summary & Review Checklist",
+            "content": (
+                f"Review key takeaways from {book['title']} (ISBN: {book['isbn']}). "
+                f"Need related material? Ask the Smart Library AI Agent for personalized "
+                f"next-step recommendations in {book['category']}."
+            ),
+        },
+    ]
+
+    return jsonify(
+        {
+            "borrowing": serialize_borrowing(rec),
+            "book": book,
+            "chapters": chapters,
+        }
+    ), 200
