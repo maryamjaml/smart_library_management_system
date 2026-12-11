@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Agent Workflow — Smart Library AI Agent{% endblock %}
+{% block page_title %}Interactive Agentic AI Workflow{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="glass-card p-4">
+      <h6 class="fw-bold mb-3 text-center">Autonomous Tool-Orchestration Architecture</h6>
+
+      <div class="wf-node wf-node-terminal" onclick="selectNode('start')">START</div>
+      <div class="wf-arrow"><i class="bi bi-arrow-down"></i></div>
+
+      <div class="wf-node" onclick="selectNode('request')">
+        <div class="fw-semibold small">1. Student Sends Request</div>
+        <div class="text-secondary" style="font-size: 0.74rem;">Natural language query via Chat UI</div>
+      </div>
+      <div class="wf-arrow"><i class="bi bi-arrow-down"></i></div>
+
+      <div class="wf-node" onclick="selectNode('receive')">
+        <div class="fw-semibold small">2. AI Agent Receives Request</div>
+        <div class="text-secondary" style="font-size: 0.74rem;">JWT verifies student identity</div>
+      </div>
+      <div class="wf-arrow"><i class="bi bi-arrow-down"></i></div>
+
+      <div class="wf-node" onclick="selectNode('intent')">
+        <div class="fw-semibold small">3. Understand User Intent</div>
+        <div class="text-secondary" style="font-size: 0.74rem;">Gemini NLU / Rule-Based Entity Extractor</div>
+      </div>
+      <div class="wf-arrow"><i class="bi bi-arrow-down"></i></div>
+
+      <div class="wf-node" onclick="selectNode('plan')">
+        <div class="fw-semibold small">4. Create Execution Plan</div>
+        <div class="text-secondary" style="font-size: 0.74rem;">Ordered multi-tool pipeline</div>
+      </div>
+      <div class="wf-arrow"><i class="bi bi-arrow-down"></i></div>
+
+      <div class="wf-node" onclick="selectNode('select')">
+        <div class="fw-semibold small">5. Select Appropriate Tool</div>
+        <div class="text-secondary" style="font-size: 0.74rem;">10 independent Python MongoDB tools</div>
+      </div>
+      <div class="wf-arrow"><i class="bi bi-arrow-down"></i></div>
+
+      <div class="wf-node" onclick="selectNode('execute')">
+        <div class="fw-semibold small">6. Execute Tool &amp; Analyze Results</div>
+        <div class="text-secondary" style="font-size: 0.74rem;">Structured {success, data, error}</div>
+      </div>
+      <div class="wf-arrow"><i class="bi bi-arrow-down"></i></div>
+
+      <div class="wf-node wf-node-decision" onclick="selectNode('decision')">
+        <div class="fw-semibold small text-warning">Is More Information Required?</div>
+        <div class="d-flex justify-content-around mt-2 small">
+          <span class="badge text-bg-warning">YES → Loop (Max 8 Steps)</span>
+          <span class="badge text-bg-success">NO → Generate Response</span>
+        </div>
+      </div>
+      <div class="wf-arrow"><i class="bi bi-arrow-down"></i></div>
+
+      <div class="wf-node" onclick="selectNode('respond')">
+        <div class="fw-semibold small">7. Generate Grounded Final Response</div>
+        <div class="text-secondary" style="font-size: 0.74rem;">Display response + book cards + log activity</div>
+      </div>
+      <div class="wf-arrow"><i class="bi bi-arrow-down"></i></div>
+
+      <div class="wf-node wf-node-terminal" onclick="selectNode('end')">END</div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="glass-card p-4 sticky-top" style="top: 86px;">
+      <h6 class="fw-bold mb-2"><i class="bi bi-info-circle-fill text-primary me-2"></i>Node Inspector</h6>
+      <div id="nodeInspector" class="small text-secondary">
+        Click any node in the flowchart to inspect the exact backend Python module and responsibility.
+      </div>
+      <hr style="border-color: var(--border-glass);" />
+      <h6 class="fw-semibold small mb-2">Registered Agent Tools (10)</h6>
+      <div class="d-flex flex-wrap gap-1 font-mono" style="font-size: 0.72rem;">
+        <span class="badge bg-primary bg-opacity-25 text-primary">search_books()</span>
+        <span class="badge bg-primary bg-opacity-25 text-primary">check_book_availability()</span>
+        <span class="badge bg-primary bg-opacity-25 text-primary">recommend_books()</span>
+        <span class="badge bg-primary bg-opacity-25 text-primary">get_borrowing_history()</span>
+        <span class="badge bg-primary bg-opacity-25 text-primary">get_student_profile()</span>
+        <span class="badge bg-primary bg-opacity-25 text-primary">get_popular_books()</span>
+        <span class="badge bg-primary bg-opacity-25 text-primary">borrow_book()</span>
+        <span class="badge bg-primary bg-opacity-25 text-primary">return_book()</span>
+        <span class="badge bg-primary bg-opacity-25 text-primary">search_by_category()</span>
+        <span class="badge bg-primary bg-opacity-25 text-primary">get_overdue_books()</span>
+      </div>
+      <div class="mt-3 d-grid gap-2">
+        <a href="/chat" class="btn btn-violet btn-sm">Test in AI Chat</a>
+        <a href="/activities" class="btn btn-glass btn-sm">View Real Execution Logs</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const NODE_INFO = {
+  start: { title: "START", module: "templates/chat.html", desc: "Student opens the AI Agent Chat interface and submits a natural language query." },
+  request: { title: "Student Sends Request", module: "POST /api/agent/chat", desc: "Frontend sends JSON payload with JWT Bearer token in Authorization header." },
+  receive: { title: "AI Agent Receives Request", module: "routes/agent_routes.py", desc: "Flask verifies JWT, extracts authenticated user_id/role, and invokes run_agent()." },
+  intent: { title: "Understand User Intent", module: "agent/intent_detector.py", desc: "Detects intent and extracts book_title, author, category, and keywords using Gemini API or rule-based fallback." },
+  plan: { title: "Create Execution Plan", module: "agent/planner.py", desc: "Maps the detected intent into an ordered multi-step tool plan (e.g., search_books -> check_book_availability)." },
+  select: { title: "Select Appropriate Tool", module: "agent/tools/__init__.py", desc: "Orchestrator selects the next Python tool from TOOL_REGISTRY and injects authenticated user_id." },
+  execute: { title: "Execute Tool & Analyze Results", module: "agent/orchestrator.py", desc: "Executes MongoDB query or atomic update and records duration, input, output, and status." },
+  decision: { title: "Is More Information Required?", module: "agent/orchestrator.py", desc: "Checks if more planned tools remain within AGENT_MAX_STEPS (8) to prevent infinite loops." },
+  respond: { title: "Generate Final Response", module: "agent/response_generator.py", desc: "Synthesizes a grounded response strictly from verified tool outputs and saves logs to agent_activities." },
+  end: { title: "END", module: "MongoDB + Chat UI", desc: "Student receives the answer with interactive book cards and availability badges." },
+};
+
+function selectNode(key) {
+  const info = NODE_INFO[key];
+  if (!info) return;
+  document.getElementById("nodeInspector").innerHTML = `
+    <div class="fw-bold text-primary mb-1">${escapeHtml(info.title)}</div>
+    <div class="font-mono small mb-2 text-info">${escapeHtml(info.module)}</div>
+    <p class="mb-0">${escapeHtml(info.desc)}</p>
+  `;
+}
+</script>
+{% endblock %}

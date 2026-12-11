@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+{% block title %}Books Catalog — Smart Library AI Agent{% endblock %}
+{% block page_title %}Book Catalog & Management{% endblock %}
+
+{% block content %}
+<div class="glass-card p-3 mb-4">
+  <div class="row g-2 align-items-center">
+    <div class="col-md-4">
+      <input type="text" class="form-control" id="searchInput" placeholder="Search title, author, ISBN, keywords..." />
+    </div>
+    <div class="col-md-3">
+      <select class="form-select" id="categoryFilter">
+        <option value="">All Categories</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select class="form-select" id="availFilter">
+        <option value="">All Status</option>
+        <option value="available">Available Only</option>
+        <option value="unavailable">Unavailable Only</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select class="form-select" id="sortSelect">
+        <option value="newest">Newest</option>
+        <option value="popular">Most Popular</option>
+        <option value="title_asc">Title A–Z</option>
+        <option value="available_desc">Most Available</option>
+      </select>
+    </div>
+    <div class="col-md-1 text-end admin-only d-none">
+      <button class="btn btn-violet w-100" onclick="openBookModal()"><i class="bi bi-plus-lg"></i></button>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3" id="booksGrid"></div>
+
+<nav class="mt-4 d-flex justify-content-center">
+  <ul class="pagination pagination-sm" id="paginationBar"></ul>
+</nav>
+
+<!-- Book Detail Modal -->
+<div class="modal fade" id="bookDetailModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content glass-card" style="background: var(--bg-card-solid);">
+      <div class="modal-header border-bottom" style="border-color: var(--border-glass) !important;">
+        <h5 class="modal-title fw-bold" id="detTitle">Book Details</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="detBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Book Modal (Admin) -->
+<div class="modal fade" id="bookFormModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content glass-card" style="background: var(--bg-card-solid);">
+      <div class="modal-header border-bottom" style="border-color: var(--border-glass) !important;">
+        <h5 class="modal-title fw-bold" id="bookFormTitle">Add Book</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="bookForm">
+        <input type="hidden" id="editBookId" />
+        <div class="modal-body row g-3">
+          <div class="col-md-6">
+            <label class="form-label small text-secondary">Title *</label>
+            <input type="text" class="form-control" id="bTitle" required />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small text-secondary">Author *</label>
+            <input type="text" class="form-control" id="bAuthor" required />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small text-secondary">ISBN *</label>
+            <input type="text" class="form-control" id="bIsbn" required />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small text-secondary">Category *</label>
+            <input type="text" class="form-control" id="bCategory" required />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small text-secondary">Publisher</label>
+            <input type="text" class="form-control" id="bPublisher" value="Academic Press" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small text-secondary">Publication Year</label>
+            <input type="number" class="form-control" id="bYear" value="2024" min="1950" max="2030" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small text-secondary">Total Copies *</label>
+            <input type="number" class="form-control" id="bTotal" value="3" min="1" required />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small text-secondary">Available Copies</label>
+            <input type="number" class="form-control" id="bAvailable" value="3" min="0" />
+          </div>
+          <div class="col-12">
+            <label class="form-label small text-secondary">Description</label>
+            <textarea class="form-control" id="bDescription" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer border-top" style="border-color: var(--border-glass) !important;">
+          <button type="button" class="btn btn-glass" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-violet">Save Book</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentPage = 1;
+let currentBooks = [];
+
+async function loadCategories() {
+  const res = await apiRequest("/api/books/categories");
+  const sel = document.getElementById("categoryFilter");
+  (res.categories || []).forEach((c) => {
+    const opt = document.createElement("option");
+    opt.value = c.name;
+    opt.textContent = `${c.name} (${c.book_count})`;
+    sel.appendChild(opt);
+  });
+}
+
+async function loadBooks(page = 1) {
+  currentPage = page;
+  const q = encodeURIComponent(document.getElementById("searchInput").value.trim());
+  const cat = encodeURIComponent(document.getElementById("categoryFilter").value);
+  const avail = encodeURIComponent(document.getElementById("availFilter").value);
+  const sort = encodeURIComponent(document.getElementById("sortSelect").value);
+
+  const res = await apiRequest(`/api/books?q=${q}&category=${cat}&availability=${avail}&sort=${sort}&page=${page}&per_page=12`);
+  currentBooks = res.items || [];
+  const grid = document.getElementById("booksGrid");
+  const isAdmin = Auth.isAdmin();
+
+  if (!currentBooks.length) {
+    grid.innerHTML = `<div class="col-12"><div class="glass-card p-5 text-center text-secondary">No books matched your filters.</div></div>`;
+  } else {
+    grid.innerHTML = currentBooks
+      .map(
+        (b) => `
+      <div class="col-md-6 col-xl-4">
+        <div class="glass-card glass-card-hover p-3 h-100 d-flex flex-column">
+          <div class="d-flex gap-3 mb-2">
+            <img src="${escapeHtml(b.cover_image_url)}" width="72" height="96" class="rounded-3 flex-shrink-0" style="object-fit: cover;" alt="" />
+            <div class="min-w-0 flex-fill">
+              <div class="badge bg-primary bg-opacity-25 text-primary mb-1" style="font-size: 0.7rem;">${escapeHtml(b.category)}</div>
+              <h6 class="fw-bold mb-1 text-truncate" title="${escapeHtml(b.title)}">${escapeHtml(b.title)}</h6>
+              <div class="small text-secondary text-truncate">${escapeHtml(b.author)}</div>
+              <div class="mt-2">${availabilityBadge(b)}</div>
+            </div>
+          </div>
+          <p class="small text-secondary flex-fill mb-3" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+            ${escapeHtml(b.description || "No description provided.")}
+          </p>
+          <div class="d-flex gap-2 mt-auto">
+            <button class="btn btn-glass btn-sm flex-fill" onclick="viewBook('${b.id}')">Details</button>
+            ${b.is_available ? `<button class="btn btn-violet btn-sm flex-fill" onclick="borrowBook('${b.id}', '${escapeHtml(b.title)}')">Borrow</button>` : `<button class="btn btn-glass btn-sm flex-fill" disabled>Unavailable</button>`}
+            ${isAdmin ? `<button class="btn btn-glass btn-sm" onclick="editBook('${b.id}')" title="Edit"><i class="bi bi-pencil"></i></button>
+                         <button class="btn btn-glass btn-sm text-danger" onclick="deleteBook('${b.id}', '${escapeHtml(b.title)}')" title="Delete"><i class="bi bi-trash"></i></button>` : ""}
+          </div>
+        </div>
+      </div>`
+      )
+      .join("");
+  }
+
+  // Pagination
+  const bar = document.getElementById("paginationBar");
+  let pagesHtml = "";
+  for (let p = 1; p <= res.total_pages; p++) {
+    pagesHtml += `<li class="page-item ${p === res.page ? "active" : ""}"><button class="page-link bg-transparent border-secondary text-reset" onclick="loadBooks(${p})">${p}</button></li>`;
+  }
+  bar.innerHTML = pagesHtml;
+}
+
+function viewBook(id) {
+  const b = currentBooks.find((x) => x.id === id);
+  if (!b) return;
+  document.getElementById("detTitle").textContent = b.title;
+  document.getElementById("detBody").innerHTML = `
+    <div class="row g-3">
+      <div class="col-md-4 text-center">
+        <img src="${escapeHtml(b.cover_image_url)}" class="img-fluid rounded-3" style="max-height: 260px;" />
+      </div>
+      <div class="col-md-8">
+        <p class="mb-2"><strong>Author:</strong> ${escapeHtml(b.author)}</p>
+        <p class="mb-2"><strong>ISBN:</strong> <span class="font-mono">${escapeHtml(b.isbn)}</span></p>
+        <p class="mb-2"><strong>Category:</strong> ${escapeHtml(b.category)}</p>
+        <p class="mb-2"><strong>Publisher:</strong> ${escapeHtml(b.publisher)} (${b.publication_year})</p>
+        <p class="mb-2"><strong>Copies:</strong> ${b.available_copies} available / ${b.total_copies} total (${b.borrow_count} total borrows)</p>
+        <p class="text-secondary small mt-3">${escapeHtml(b.description)}</p>
+      </div>
+    </div>`;
+  new bootstrap.Modal(document.getElementById("bookDetailModal")).show();
+}
+
+async function borrowBook(bookId, title) {
+  try {
+    await apiRequest("/api/borrowing/borrow", { method: "POST", body: JSON.stringify({ book_id: bookId }) });
+    showToast(`Successfully borrowed '${title}'!`);
+    loadBooks(currentPage);
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+function openBookModal() {
+  document.getElementById("bookForm").reset();
+  document.getElementById("editBookId").value = "";
+  document.getElementById("bookFormTitle").textContent = "Add New Book";
+  new bootstrap.Modal(document.getElementById("bookFormModal")).show();
+}
+
+function editBook(id) {
+  const b = currentBooks.find((x) => x.id === id);
+  if (!b) return;
+  document.getElementById("editBookId").value = b.id;
+  document.getElementById("bookFormTitle").textContent = "Edit Book";
+  document.getElementById("bTitle").value = b.title;
+  document.getElementById("bAuthor").value = b.author;
+  document.getElementById("bIsbn").value = b.isbn;
+  document.getElementById("bCategory").value = b.category;
+  document.getElementById("bPublisher").value = b.publisher;
+  document.getElementById("bYear").value = b.publication_year;
+  document.getElementById("bTotal").value = b.total_copies;
+  document.getElementById("bAvailable").value = b.available_copies;
+  document.getElementById("bDescription").value = b.description;
+  new bootstrap.Modal(document.getElementById("bookFormModal")).show();
+}
+
+async function deleteBook(id, title) {
+  if (!confirm(`Delete '${title}'?`)) return;
+  try {
+    await apiRequest(`/api/books/${id}`, { method: "DELETE" });
+    showToast("Book deleted.");
+    loadBooks(currentPage);
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadCategories();
+  loadBooks(1);
+
+  ["searchInput", "categoryFilter", "availFilter", "sortSelect"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => loadBooks(1));
+    document.getElementById(id).addEventListener("change", () => loadBooks(1));
+  });
+
+  document.getElementById("bookForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = document.getElementById("editBookId").value;
+    const payload = {
+      title: document.getElementById("bTitle").value,
+      author: document.getElementById("bAuthor").value,
+      isbn: document.getElementById("bIsbn").value,
+      category: document.getElementById("bCategory").value,
+      publisher: document.getElementById("bPublisher").value,
+      publication_year: Number(document.getElementById("bYear").value),
+      total_copies: Number(document.getElementById("bTotal").value),
+      available_copies: Number(document.getElementById("bAvailable").value),
+      description: document.getElementById("bDescription").value,
+    };
+    try {
+      if (id) {
+        await apiRequest(`/api/books/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+        showToast("Book updated!");
+      } else {
+        await apiRequest("/api/books", { method: "POST", body: JSON.stringify(payload) });
+        showToast("Book added!");
+      }
+      bootstrap.Modal.getInstance(document.getElementById("bookFormModal"))?.hide();
+      loadBooks(currentPage);
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
+});
+</script>
+{% endblock %}

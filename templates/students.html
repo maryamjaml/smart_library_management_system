@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Students — Smart Library AI Agent{% endblock %}
+{% block page_title %}Student Directory & Profiles{% endblock %}
+
+{% block content %}
+<div id="adminStudentView" class="d-none">
+  <div class="glass-card p-3 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <input type="text" class="form-control" style="max-width: 340px;" id="studentSearch" placeholder="Search by name, ID, email, or interest..." />
+    <span class="small text-secondary" id="studentCount">0 students</span>
+  </div>
+  <div class="glass-card p-3">
+    <div class="table-responsive">
+      <table class="table table-glass">
+        <thead>
+          <tr>
+            <th>Student ID</th>
+            <th>Full Name</th>
+            <th>Email</th>
+            <th>Interests</th>
+            <th>Active Loans</th>
+            <th class="text-end">History</th>
+          </tr>
+        </thead>
+        <tbody id="studentsTable"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="selfStudentView" class="d-none">
+  <div class="glass-card p-4">
+    <h5 class="fw-bold mb-3"><i class="bi bi-person-badge me-2 text-primary"></i>My Student Profile</h5>
+    <div id="selfProfileCard"></div>
+  </div>
+</div>
+
+<!-- Student History Modal -->
+<div class="modal fade" id="stuHistoryModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content glass-card" style="background: var(--bg-card-solid);">
+      <div class="modal-header border-bottom" style="border-color: var(--border-glass) !important;">
+        <h5 class="modal-title fw-bold" id="stuModalTitle">Student Borrowing History</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="stuModalBody"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadStudents(q = "") {
+  const res = await apiRequest(`/api/students?q=${encodeURIComponent(q)}`);
+  const list = res.students || [];
+  document.getElementById("studentCount").textContent = `${list.length} student(s)`;
+  document.getElementById("studentsTable").innerHTML = list
+    .map(
+      (s) => `
+    <tr>
+      <td class="font-mono small">${escapeHtml(s.student_id)}</td>
+      <td class="fw-semibold">${escapeHtml(s.full_name)}</td>
+      <td class="small text-secondary">${escapeHtml(s.email)}</td>
+      <td class="small">${(s.interests || []).map((i) => `<span class="badge bg-primary bg-opacity-25 text-primary me-1">${escapeHtml(i)}</span>`).join("")}</td>
+      <td><span class="badge text-bg-info">${s.active_borrowings}</span></td>
+      <td class="text-end"><button class="btn btn-glass btn-sm" onclick="viewHistory('${s.id}', '${escapeHtml(s.full_name)}')">View Loans</button></td>
+    </tr>`
+    )
+    .join("");
+}
+
+async function viewHistory(id, name) {
+  document.getElementById("stuModalTitle").textContent = `${name} — Borrowing History`;
+  const res = await apiRequest(`/api/students/${id}`);
+  const recs = res.borrowing_history || [];
+  document.getElementById("stuModalBody").innerHTML = recs.length
+    ? recs
+        .map(
+          (r) => `<div class="d-flex justify-content-between align-items-center p-2 border-bottom" style="border-color: var(--border-glass) !important;">
+            <div><div class="fw-semibold small">${escapeHtml(r.book_title)}</div><div class="text-secondary" style="font-size: 0.75rem;">Borrowed: ${formatDate(r.borrow_date)} · Due: ${formatDate(r.due_date)}</div></div>
+            <span class="badge text-bg-${r.status === "returned" ? "success" : r.status === "overdue" ? "danger" : "info"}">${escapeHtml(r.status)}</span>
+          </div>`
+        )
+        .join("")
+    : `<div class="text-secondary small">No borrowing records for this student.</div>`;
+  new bootstrap.Modal(document.getElementById("stuHistoryModal")).show();
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  if (Auth.isAdmin()) {
+    document.getElementById("adminStudentView").classList.remove("d-none");
+    loadStudents();
+    document.getElementById("studentSearch").addEventListener("input", (e) => loadStudents(e.target.value));
+  } else {
+    document.getElementById("selfStudentView").classList.remove("d-none");
+    const u = Auth.getUser();
+    const res = await apiRequest(`/api/students/${u.id}`);
+    const s = res.student;
+    document.getElementById("selfProfileCard").innerHTML = `
+      <p><strong>Student ID:</strong> <span class="font-mono">${escapeHtml(s.student_id)}</span></p>
+      <p><strong>Name:</strong> ${escapeHtml(s.full_name)}</p>
+      <p><strong>Email:</strong> ${escapeHtml(s.email)}</p>
+      <p><strong>Interests:</strong> ${(s.interests || []).join(", ") || "None"}</p>
+      <p><strong>Preferred Categories:</strong> ${(s.preferred_categories || []).join(", ") || "None"}</p>
+      <p class="mb-0"><strong>Total Borrowing Records:</strong> ${(res.borrowing_history || []).length}</p>
+    `;
+  }
+});
+</script>
+{% endblock %}

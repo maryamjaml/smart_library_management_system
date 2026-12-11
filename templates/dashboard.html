@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Smart Library AI Agent{% endblock %}
+{% block page_title %}Library Intelligence Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h4 class="fw-bold mb-1">Welcome back, <span id="dashGreeting">Scholar</span></h4>
+    <p class="text-secondary small mb-0">Real-time MongoDB analytics & Agentic AI telemetry</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="/chat" class="btn btn-violet btn-sm"><i class="bi bi-robot me-1"></i>Ask AI Agent</a>
+    <a href="/books" class="btn btn-glass btn-sm"><i class="bi bi-search me-1"></i>Browse Catalog</a>
+  </div>
+</div>
+
+<!-- Statistics Grid -->
+<div class="row g-3 mb-4" id="statsGrid">
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="glass-card glass-card-hover stat-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div class="stat-icon"><i class="bi bi-journal-bookmark-fill"></i></div>
+        <span class="badge bg-primary bg-opacity-25 text-primary small">Catalog</span>
+      </div>
+      <div class="stat-value" id="stTotalBooks">—</div>
+      <div class="stat-label">Total Book Titles</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="glass-card glass-card-hover stat-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div class="stat-icon" style="background: rgba(16,185,129,0.15); color: #34d399;"><i class="bi bi-check2-circle"></i></div>
+      </div>
+      <div class="stat-value" id="stAvailableBooks">—</div>
+      <div class="stat-label">Available Copies</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="glass-card glass-card-hover stat-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div class="stat-icon" style="background: rgba(59,130,246,0.15); color: #60a5fa;"><i class="bi bi-book"></i></div>
+      </div>
+      <div class="stat-value" id="stBorrowedBooks">—</div>
+      <div class="stat-label">Borrowed Copies</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="glass-card glass-card-hover stat-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div class="stat-icon" style="background: rgba(168,85,247,0.15); color: #c084fc;"><i class="bi bi-people-fill"></i></div>
+      </div>
+      <div class="stat-value" id="stStudents">—</div>
+      <div class="stat-label">Registered Students</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="glass-card glass-card-hover stat-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div class="stat-icon" style="background: rgba(6,182,212,0.15); color: #22d3ee;"><i class="bi bi-arrow-left-right"></i></div>
+      </div>
+      <div class="stat-value" id="stActiveBorrowings">—</div>
+      <div class="stat-label">Active Borrowings</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="glass-card glass-card-hover stat-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div class="stat-icon" style="background: rgba(239,68,68,0.15); color: #f87171;"><i class="bi bi-exclamation-triangle-fill"></i></div>
+      </div>
+      <div class="stat-value" id="stOverdueBooks">—</div>
+      <div class="stat-label">Overdue Books</div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4 col-xl-6">
+    <div class="glass-card glass-card-hover stat-card">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="stat-label">Total AI Agent Queries Executed</div>
+          <div class="stat-value" id="stAiQueries">—</div>
+          <div class="small text-secondary mt-1">Real tool-orchestrated runs logged in MongoDB</div>
+        </div>
+        <div class="stat-icon" style="width: 56px; height: 56px; font-size: 1.6rem;">
+          <i class="bi bi-cpu-fill"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="glass-card p-3 h-100">
+      <h6 class="fw-semibold mb-3">Weekly Borrowing Activity</h6>
+      <canvas id="weeklyChart" height="190"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="glass-card p-3 h-100">
+      <h6 class="fw-semibold mb-3">Monthly Borrowing Trends</h6>
+      <canvas id="monthlyChart" height="190"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="glass-card p-3 h-100">
+      <h6 class="fw-semibold mb-3">Most Popular Books</h6>
+      <canvas id="popularChart" height="190"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="glass-card p-3 h-100">
+      <h6 class="fw-semibold mb-3">Book Category Distribution</h6>
+      <canvas id="categoryChart" height="190"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Sections -->
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="glass-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-semibold mb-0">Recently Added Books</h6>
+        <a href="/books" class="small text-decoration-none" style="color: var(--accent-primary);">View all</a>
+      </div>
+      <div id="recentBooksList" class="d-flex flex-column gap-2"></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="glass-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-semibold mb-0">Recent AI Agent Activity</h6>
+        <a href="/activities" class="small text-decoration-none" style="color: var(--accent-primary);">Activity Monitor</a>
+      </div>
+      <div id="recentAgentList" class="d-flex flex-column gap-2"></div>
+    </div>
+  </div>
+  <div class="col-12">
+    <div class="glass-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-semibold mb-0">Recent Borrowing Transactions</h6>
+        <a href="/borrowing" class="small text-decoration-none" style="color: var(--accent-primary);">Manage Borrowing</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-glass table-sm">
+          <thead>
+            <tr>
+              <th>Book</th>
+              <th>Student</th>
+              <th>Borrowed</th>
+              <th>Due Date</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="recentBorrowTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const user = Auth.getUser();
+  if (user) document.getElementById("dashGreeting").textContent = user.full_name.split(" ")[0];
+
+  try {
+    const data = await apiRequest("/api/admin/dashboard");
+    const s = data.stats;
+    document.getElementById("stTotalBooks").textContent = s.total_books;
+    document.getElementById("stAvailableBooks").textContent = s.available_books;
+    document.getElementById("stBorrowedBooks").textContent = s.borrowed_books;
+    document.getElementById("stStudents").textContent = s.registered_students;
+    document.getElementById("stActiveBorrowings").textContent = s.active_borrowings;
+    document.getElementById("stOverdueBooks").textContent = s.overdue_books;
+    document.getElementById("stAiQueries").textContent = s.total_ai_queries;
+
+    Chart.defaults.color = "#94a3b8";
+    Chart.defaults.borderColor = "rgba(255,255,255,0.06)";
+
+    new Chart(document.getElementById("weeklyChart"), {
+      type: "bar",
+      data: {
+        labels: data.charts.weekly_activity.labels,
+        datasets: [
+          { label: "Borrows", data: data.charts.weekly_activity.borrows, backgroundColor: "#8b5cf6", borderRadius: 6 },
+          { label: "Returns", data: data.charts.weekly_activity.returns, backgroundColor: "#06b6d4", borderRadius: 6 },
+        ],
+      },
+      options: { responsive: true, plugins: { legend: { position: "bottom" } } },
+    });
+
+    new Chart(document.getElementById("monthlyChart"), {
+      type: "line",
+      data: {
+        labels: data.charts.monthly_trends.labels,
+        datasets: [{
+          label: "Monthly Borrowings",
+          data: data.charts.monthly_trends.counts,
+          borderColor: "#a855f7",
+          backgroundColor: "rgba(168,85,247,0.18)",
+          fill: true,
+          tension: 0.35,
+        }],
+      },
+      options: { responsive: true, plugins: { legend: { position: "bottom" } } },
+    });
+
+    new Chart(document.getElementById("popularChart"), {
+      type: "bar",
+      data: {
+        labels: data.charts.popular_books.labels,
+        datasets: [{
+          label: "Total Borrows",
+          data: data.charts.popular_books.counts,
+          backgroundColor: ["#7c3aed", "#8b5cf6", "#6366f1", "#a855f7", "#06b6d4", "#10b981"],
+          borderRadius: 6,
+        }],
+      },
+      options: { indexAxis: "y", responsive: true, plugins: { legend: { display: false } } },
+    });
+
+    new Chart(document.getElementById("categoryChart"), {
+      type: "doughnut",
+      data: {
+        labels: data.charts.category_distribution.map((c) => c.category),
+        datasets: [{
+          data: data.charts.category_distribution.map((c) => c.count),
+          backgroundColor: ["#8b5cf6", "#a855f7", "#6366f1", "#06b6d4", "#10b981", "#f59e0b", "#ef4444", "#ec4899"],
+          borderWidth: 0,
+        }],
+      },
+      options: { responsive: true, plugins: { legend: { position: "right" } } },
+    });
+
+    // Recently Added Books
+    document.getElementById("recentBooksList").innerHTML = data.recently_added_books
+      .map(
+        (b) => `
+        <div class="d-flex align-items-center justify-content-between p-2 rounded-3" style="background: rgba(255,255,255,0.03);">
+          <div class="d-flex align-items-center gap-2 min-w-0">
+            <img src="${escapeHtml(b.cover_image_url)}" alt="" width="34" height="44" class="rounded" style="object-fit: cover;" />
+            <div class="min-w-0">
+              <div class="fw-medium small text-truncate">${escapeHtml(b.title)}</div>
+              <div class="text-secondary" style="font-size: 0.75rem;">${escapeHtml(b.author)} · ${escapeHtml(b.category)}</div>
+            </div>
+          </div>
+          ${availabilityBadge(b)}
+        </div>`
+      )
+      .join("") || `<div class="text-secondary small">No books found.</div>`;
+
+    // Recent Agent Activities
+    document.getElementById("recentAgentList").innerHTML = data.recent_activities.length
+      ? data.recent_activities
+          .map(
+            (a) => `
+          <div class="p-2 rounded-3" style="background: rgba(255,255,255,0.03);">
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="fw-medium small text-truncate">${escapeHtml(a.query)}</span>
+              <span class="badge bg-primary bg-opacity-25 text-primary font-mono">${escapeHtml(a.intent)}</span>
+            </div>
+            <div class="text-secondary mt-1" style="font-size: 0.75rem;">
+              Tools: ${escapeHtml((a.tools_used || []).join(", ") || "none")} · ${a.duration_ms}ms
+            </div>
+          </div>`
+          )
+          .join("")
+      : `<div class="text-secondary small">No AI Agent queries yet. <a href="/chat">Start a conversation!</a></div>`;
+
+    // Recent Borrowings
+    document.getElementById("recentBorrowTable").innerHTML = data.recent_borrowings
+      .map((r) => {
+        const stColor = r.status === "returned" ? "success" : r.status === "overdue" ? "danger" : "info";
+        return `<tr>
+          <td class="fw-medium">${escapeHtml(r.book_title)}</td>
+          <td>${escapeHtml(r.student_name)} <span class="text-secondary small">(${escapeHtml(r.student_id)})</span></td>
+          <td class="small">${formatDate(r.borrow_date)}</td>
+          <td class="small">${formatDate(r.due_date)}</td>
+          <td><span class="badge text-bg-${stColor} text-uppercase">${escapeHtml(r.status)}</span></td>
+        </tr>`;
+      })
+      .join("");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Agent Activity Monitor — Smart Library AI Agent{% endblock %}
+{% block page_title %}Agent Activity Monitor{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h5 class="fw-bold mb-0">Live Agent Execution Timeline</h5>
+    <p class="text-secondary small mb-0">Real backend execution steps recorded in MongoDB <code class="text-info">agent_activities</code></p>
+  </div>
+  <button class="btn btn-glass btn-sm" onclick="loadActivities()"><i class="bi bi-arrow-clockwise me-1"></i>Refresh Logs</button>
+</div>
+
+<div id="activityContainer" class="d-flex flex-column gap-3"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function statusBadge(st) {
+  const map = { completed: "success", failed: "danger", running: "warning", pending: "secondary" };
+  return `<span class="badge text-bg-${map[st] || "secondary"} text-uppercase" style="font-size: 0.68rem;">${escapeHtml(st)}</span>`;
+}
+
+async function loadActivities() {
+  const box = document.getElementById("activityContainer");
+  try {
+    const res = await apiRequest("/api/agent/activities");
+    const acts = res.activities || [];
+    if (!acts.length) {
+      box.innerHTML = `<div class="glass-card p-5 text-center text-secondary">No agent execution logs yet. Go to <a href="/chat">AI Agent Chat</a> and run a query!</div>`;
+      return;
+    }
+
+    box.innerHTML = acts
+      .map(
+        (a) => `
+      <div class="glass-card p-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3 pb-2 border-bottom" style="border-color: var(--border-glass) !important;">
+          <div>
+            <div class="fw-bold">${escapeHtml(a.query)}</div>
+            <div class="small text-secondary mt-1">
+              User: <strong>${escapeHtml(a.user_name)}</strong> ·
+              Intent: <span class="badge bg-primary bg-opacity-25 text-primary font-mono">${escapeHtml(a.intent)}</span> ·
+              Engine: <span class="font-mono">${escapeHtml(a.provider)}</span>
+            </div>
+          </div>
+          <div class="text-end">
+            ${statusBadge(a.status)}
+            <div class="small text-secondary mt-1">${a.duration_ms} ms · ${formatDateTime(a.created_at)}</div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-column gap-2">
+          ${(a.steps || [])
+            .map(
+              (s, idx) => `
+            <div class="d-flex align-items-start gap-3 p-2 rounded-3" style="background: rgba(255,255,255,0.03);">
+              <div class="badge rounded-circle bg-primary bg-opacity-25 text-primary d-flex align-items-center justify-content-center" style="width: 26px; height: 26px; flex-shrink: 0;">
+                ${idx + 1}
+              </div>
+              <div class="flex-fill min-w-0">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">
+                  <span class="fw-semibold small font-mono">${escapeHtml(s.step)}</span>
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="text-secondary" style="font-size: 0.72rem;">${s.duration_ms} ms</span>
+                    ${statusBadge(s.status)}
+                  </div>
+                </div>
+                <div class="small text-secondary mt-1"><strong>Input:</strong> ${escapeHtml(s.input_summary)}</div>
+                <div class="small text-secondary"><strong>Output:</strong> ${escapeHtml(s.output_summary)}</div>
+                ${s.error ? `<div class="small text-danger mt-1"><strong>Error:</strong> ${escapeHtml(s.error)}</div>` : ""}
+              </div>
+            </div>`
+            )
+            .join("")}
+        </div>
+      </div>`
+      )
+      .join("");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", loadActivities);
+</script>
+{% endblock %}

@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}AI Agent Chat — Smart Library AI Agent{% endblock %}
+{% block page_title %}AI Agent Chat Assistant{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-9">
+    <div class="glass-card chat-container">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center" style="border-color: var(--border-glass) !important;">
+        <div class="d-flex align-items-center gap-2">
+          <div class="brand-icon" style="width: 34px; height: 34px; font-size: 1rem;"><i class="bi bi-robot"></i></div>
+          <div>
+            <div class="fw-semibold small">Smart Library Autonomous Agent</div>
+            <div class="text-secondary" style="font-size: 0.73rem;">Tool-orchestrated · Grounded in live MongoDB records</div>
+          </div>
+        </div>
+        <button class="btn btn-glass btn-sm" id="clearChatBtn"><i class="bi bi-trash me-1"></i>Clear</button>
+      </div>
+
+      <div class="chat-messages" id="chatMessages">
+        <div class="msg-bubble msg-ai">
+          <div class="fw-semibold mb-1"><i class="bi bi-stars text-primary me-1"></i>Smart Library AI Agent</div>
+          Ask me to search books, check real-time availability, recommend books from your borrowing history, or borrow/return a title.
+        </div>
+      </div>
+
+      <div id="typingIndicator" class="px-4 py-2 d-none">
+        <div class="msg-bubble msg-ai py-2 px-3 d-inline-flex align-items-center gap-2">
+          <span class="small text-secondary">Agent is planning & executing tools</span>
+          <div class="typing-dots"><span></span><span></span><span></span></div>
+        </div>
+      </div>
+
+      <form id="chatForm" class="p-3 border-top d-flex gap-2" style="border-color: var(--border-glass) !important;">
+        <input type="text" class="form-control" id="chatInput" placeholder="Ask anything... e.g., Find Python books and check availability" autocomplete="off" required />
+        <button type="submit" class="btn btn-violet px-4" id="sendBtn"><i class="bi bi-send-fill"></i></button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Suggested Prompts Sidebar -->
+  <div class="col-lg-3">
+    <div class="glass-card p-3">
+      <h6 class="fw-semibold mb-2"><i class="bi bi-lightning-charge-fill text-warning me-1"></i>Suggested Prompts</h6>
+      <p class="text-secondary small">Click any prompt to test multi-step agent tool execution:</p>
+      <div class="d-flex flex-column gap-2" id="promptList"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const SUGGESTED_PROMPTS = [
+  "Find Python programming books.",
+  "Is JavaScript for Beginners available?",
+  "Recommend books for web development.",
+  "Show my borrowing history.",
+  "Which books have I borrowed?",
+  "Suggest beginner-friendly programming books.",
+  "Find books about Artificial Intelligence.",
+  "Which books are currently unavailable?",
+  "Show popular books in the library.",
+  "Recommend books based on my previous borrowing history.",
+];
+
+function renderBookCard(b) {
+  return `
+    <div class="col-md-6">
+      <div class="p-2 rounded-3 border d-flex gap-2 align-items-center" style="background: rgba(15,23,42,0.65); border-color: var(--border-glass) !important;">
+        <img src="${escapeHtml(b.cover_image_url)}" width="46" height="62" class="rounded" style="object-fit: cover;" alt="" />
+        <div class="min-w-0 flex-fill">
+          <div class="fw-semibold small text-truncate">${escapeHtml(b.title)}</div>
+          <div class="text-secondary text-truncate" style="font-size: 0.75rem;">${escapeHtml(b.author)}</div>
+          <div class="mt-1 d-flex align-items-center justify-content-between gap-1 flex-wrap">
+            ${availabilityBadge(b)}
+            ${b.is_available ? `<button class="btn btn-violet btn-sm py-0 px-2" style="font-size: 0.72rem;" onclick="quickBorrow('${b.id}', '${escapeHtml(b.title)}')">Borrow</button>` : ""}
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function appendMessage(role, text, meta = {}) {
+  const box = document.getElementById("chatMessages");
+  const div = document.createElement("div");
+  div.className = `msg-bubble ${role === "user" ? "msg-user" : "msg-ai"}`;
+
+  let formatted = escapeHtml(text)
+    .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`(.*?)`/g, "<code class='text-info'>$1</code>")
+    .replace(/\n/g, "<br/>");
+
+  let extraHtml = "";
+  if (meta.tools_used && meta.tools_used.length > 0) {
+    extraHtml += `<div class="mt-2 pt-2 border-top d-flex flex-wrap gap-1 align-items-center" style="border-color: var(--border-glass) !important; font-size: 0.72rem;">
+      <span class="text-secondary">Tools:</span>
+      ${meta.tools_used.map((t) => `<span class="badge bg-primary bg-opacity-25 text-primary font-mono">${escapeHtml(t)}()</span>`).join("")}
+      ${meta.duration_ms ? `<span class="text-secondary ms-auto">${meta.duration_ms}ms</span>` : ""}
+    </div>`;
+  }
+
+  if (meta.books && meta.books.length > 0) {
+    extraHtml += `<div class="row g-2 mt-2">${meta.books.map(renderBookCard).join("")}</div>`;
+  }
+
+  const timeStr = meta.created_at ? formatDateTime(meta.created_at) : new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  div.innerHTML = `<div>${formatted}</div>${extraHtml}<div class="text-end mt-1 opacity-50" style="font-size: 0.68rem;">${timeStr}</div>`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+async function quickBorrow(bookId, title) {
+  try {
+    await apiRequest("/api/borrowing/borrow", { method: "POST", body: JSON.stringify({ book_id: bookId }) });
+    showToast(`Borrowed '${title}' successfully!`);
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function sendPrompt(text) {
+  const input = document.getElementById("chatInput");
+  const typing = document.getElementById("typingIndicator");
+  const sendBtn = document.getElementById("sendBtn");
+
+  appendMessage("user", text);
+  input.value = "";
+  typing.classList.remove("d-none");
+  sendBtn.disabled = true;
+
+  try {
+    const res = await apiRequest("/api/agent/chat", {
+      method: "POST",
+      body: JSON.stringify({ message: text }),
+    });
+    appendMessage("ai", res.reply, {
+      tools_used: res.tools_used,
+      books: res.books,
+      duration_ms: res.duration_ms,
+    });
+  } catch (err) {
+    appendMessage("ai", `Error: ${err.message}`);
+  } finally {
+    typing.classList.add("d-none");
+    sendBtn.disabled = false;
+    input.focus();
+  }
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  const promptList = document.getElementById("promptList");
+  promptList.innerHTML = SUGGESTED_PROMPTS.map(
+    (p) => `<button type="button" class="btn btn-glass btn-sm text-start" style="font-size: 0.8rem;" onclick="sendPrompt(${JSON.stringify(p)})">${escapeHtml(p)}</button>`
+  ).join("");
+
+  // Load history
+  try {
+    const res = await apiRequest("/api/agent/history");
+    (res.history || []).forEach((h) => {
+      appendMessage("user", h.user_message, { created_at: h.created_at });
+      appendMessage("ai", h.agent_reply, { tools_used: h.tools_used, books: h.books, created_at: h.created_at });
+    });
+  } catch {}
+
+  document.getElementById("chatForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = document.getElementById("chatInput").value.trim();
+    if (val) sendPrompt(val);
+  });
+
+  document.getElementById("clearChatBtn").addEventListener("click", async () => {
+    try {
+      await apiRequest("/api/agent/history", { method: "DELETE" });
+      document.getElementById("chatMessages").innerHTML = "";
+      appendMessage("ai", "Conversation cleared. How can I assist you?");
+      showToast("Conversation history cleared");
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
+});
+</script>
+{% endblock %}

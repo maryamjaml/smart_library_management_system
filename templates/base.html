@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Smart Library AI Agent{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="appSidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon"><i class="bi bi-cpu-fill"></i></div>
+        <div class="brand-text">
+          <div class="brand-title">Smart Library</div>
+          <div class="brand-sub">AGENTIC AI SYSTEM</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="sidebar-section-title">Overview</div>
+        <a href="/dashboard" class="sidebar-link {% if request.path in ['/', '/dashboard'] %}active{% endif %}">
+          <i class="bi bi-grid-1x2-fill"></i><span class="nav-label">Dashboard</span>
+        </a>
+        <a href="/chat" class="sidebar-link {% if request.path == '/chat' %}active{% endif %}">
+          <i class="bi bi-robot"></i><span class="nav-label">AI Agent Chat</span>
+        </a>
+
+        <div class="sidebar-section-title">Library</div>
+        <a href="/books" class="sidebar-link {% if request.path == '/books' %}active{% endif %}">
+          <i class="bi bi-book-half"></i><span class="nav-label">Books Catalog</span>
+        </a>
+        <a href="/borrowing" class="sidebar-link {% if request.path == '/borrowing' %}active{% endif %}">
+          <i class="bi bi-arrow-left-right"></i><span class="nav-label">Borrowing</span>
+        </a>
+        <a href="/students" class="sidebar-link {% if request.path == '/students' %}active{% endif %}">
+          <i class="bi bi-people-fill"></i><span class="nav-label">Students</span>
+        </a>
+
+        <div class="sidebar-section-title">Agentic Engine</div>
+        <a href="/activities" class="sidebar-link {% if request.path == '/activities' %}active{% endif %}">
+          <i class="bi bi-activity"></i><span class="nav-label">Agent Activity</span>
+        </a>
+        <a href="/workflow" class="sidebar-link {% if request.path == '/workflow' %}active{% endif %}">
+          <i class="bi bi-diagram-3-fill"></i><span class="nav-label">Agent Workflow</span>
+        </a>
+
+        <div class="sidebar-section-title admin-only d-none">Administration</div>
+        <a href="/admin" class="sidebar-link admin-only d-none {% if request.path == '/admin' %}active{% endif %}">
+          <i class="bi bi-shield-lock-fill"></i><span class="nav-label">Admin Panel</span>
+        </a>
+      </nav>
+
+      <div class="p-3 border-top" style="border-color: var(--border-glass) !important;">
+        <div class="d-flex align-items-center gap-2 small text-secondary">
+          <span class="badge rounded-pill text-bg-success" id="aiEnginePill">AI Ready</span>
+          <span class="nav-label text-truncate" id="dbStatusText">MongoDB</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Wrapper -->
+    <div class="main-wrapper" id="mainWrapper">
+      <header class="topbar">
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-glass btn-sm d-none d-lg-inline-flex" id="sidebarToggle" title="Collapse Sidebar">
+            <i class="bi bi-layout-sidebar-inset"></i>
+          </button>
+          <button class="btn btn-glass btn-sm d-lg-none" id="mobileMenuBtn" title="Menu">
+            <i class="bi bi-list"></i>
+          </button>
+          <h6 class="mb-0 fw-semibold ms-1">{% block page_title %}Dashboard{% endblock %}</h6>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-glass btn-sm" id="themeToggleBtn" title="Toggle Theme">
+            <i class="bi bi-moon-stars-fill" id="themeIcon"></i>
+          </button>
+
+          <!-- Notifications -->
+          <div class="dropdown">
+            <button class="btn btn-glass btn-sm position-relative" data-bs-toggle="dropdown" title="Notifications">
+              <i class="bi bi-bell-fill"></i>
+              <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none" id="notifBadge">0</span>
+            </button>
+            <div class="dropdown-menu dropdown-menu-end glass-card p-2" style="width: 300px; background: var(--bg-card-solid);">
+              <div class="px-2 py-1 fw-semibold small border-bottom" style="border-color: var(--border-glass) !important;">Notifications</div>
+              <div id="notifList" class="small text-secondary p-2">No new alerts.</div>
+            </div>
+          </div>
+
+          <!-- User Menu -->
+          <div class="dropdown">
+            <button class="btn btn-glass btn-sm d-flex align-items-center gap-2" data-bs-toggle="dropdown">
+              <i class="bi bi-person-circle text-primary"></i>
+              <span class="d-none d-md-inline small fw-medium" id="topUserName">Account</span>
+              <span class="badge bg-primary bg-opacity-25 text-primary small" id="topUserRole">student</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end glass-card" style="background: var(--bg-card-solid);">
+              <li><a class="dropdown-item text-reset" href="#" data-bs-toggle="modal" data-bs-target="#profileModal"><i class="bi bi-person-gear me-2"></i>Profile & Interests</a></li>
+              <li><hr class="dropdown-divider" style="border-color: var(--border-glass);" /></li>
+              <li><a class="dropdown-item text-danger" href="#" id="logoutBtn"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
+            </ul>
+          </div>
+        </div>
+      </header>
+
+      <main class="main-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <!-- Profile Modal -->
+  <div class="modal fade" id="profileModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content glass-card" style="background: var(--bg-card-solid);">
+        <div class="modal-header border-bottom" style="border-color: var(--border-glass) !important;">
+          <h5 class="modal-title fw-semibold">My Profile & AI Preferences</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="profileForm">
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label small text-secondary">Full Name</label>
+              <input type="text" class="form-control" id="profName" required />
+            </div>
+            <div class="mb-3">
+              <label class="form-label small text-secondary">Interests (comma-separated)</label>
+              <input type="text" class="form-control" id="profInterests" placeholder="Python, Agentic AI, Web Development" />
+            </div>
+            <div class="mb-2">
+              <label class="form-label small text-secondary">Preferred Categories (comma-separated)</label>
+              <input type="text" class="form-control" id="profCategories" placeholder="Python Programming, Artificial Intelligence" />
+            </div>
+          </div>
+          <div class="modal-footer border-top" style="border-color: var(--border-glass) !important;">
+            <button type="button" class="btn btn-glass" data-bs-dismiss="modal">Close</button>
+            <button type="submit" class="btn btn-violet">Save Preferences</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer" style="z-index: 1090;"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script>
+    // Enforce login on all app pages
+    Auth.requireLogin();
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      const user = Auth.getUser();
+      if (user) {
+        document.getElementById("topUserName").textContent = user.full_name;
+        document.getElementById("topUserRole").textContent = user.role;
+        document.getElementById("profName").value = user.full_name || "";
+        document.getElementById("profInterests").value = (user.interests || []).join(", ");
+        document.getElementById("profCategories").value = (user.preferred_categories || []).join(", ");
+        if (user.role === "admin") {
+          document.querySelectorAll(".admin-only").forEach((el) => el.classList.remove("d-none"));
+        }
+      }
+
+      // Sidebar collapse & mobile drawer
+      const sidebar = document.getElementById("appSidebar");
+      const mainWrapper = document.getElementById("mainWrapper");
+      document.getElementById("sidebarToggle")?.addEventListener("click", () => {
+        sidebar.classList.toggle("collapsed");
+        mainWrapper.classList.toggle("expanded");
+      });
+      document.getElementById("mobileMenuBtn")?.addEventListener("click", () => {
+        sidebar.classList.toggle("mobile-open");
+      });
+
+      // Theme toggle
+      const savedTheme = localStorage.getItem("sl_theme") || "dark";
+      if (savedTheme === "light") document.body.classList.add("light-theme");
+      document.getElementById("themeToggleBtn")?.addEventListener("click", () => {
+        document.body.classList.toggle("light-theme");
+        localStorage.setItem("sl_theme", document.body.classList.contains("light-theme") ? "light" : "dark");
+      });
+
+      // Logout
+      document.getElementById("logoutBtn")?.addEventListener("click", (e) => {
+        e.preventDefault();
+        Auth.clear();
+        window.location.href = "/login";
+      });
+
+      // Profile update
+      document.getElementById("profileForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          const payload = {
+            full_name: document.getElementById("profName").value.trim(),
+            interests: document.getElementById("profInterests").value.split(",").map((s) => s.trim()).filter(Boolean),
+            preferred_categories: document.getElementById("profCategories").value.split(",").map((s) => s.trim()).filter(Boolean),
+          };
+          const res = await apiRequest("/api/auth/profile", { method: "PUT", body: JSON.stringify(payload) });
+          Auth.setSession(Auth.getToken(), res.user);
+          document.getElementById("topUserName").textContent = res.user.full_name;
+          bootstrap.Modal.getInstance(document.getElementById("profileModal"))?.hide();
+          showToast("Profile & AI preferences updated!");
+        } catch (err) {
+          showToast(err.message, "danger");
+        }
+      });
+
+      // Health & Notifications
+      try {
+        const health = await fetch("/api/health").then((r) => r.json());
+        document.getElementById("aiEnginePill").textContent = health.ai_mode === "gemini" ? "Gemini AI" : "Rule-Based AI";
+        document.getElementById("dbStatusText").textContent = health.database?.connected ? "MongoDB Live" : "DB Offline";
+      } catch {}
+
+      try {
+        const hist = await apiRequest("/api/borrowing/my-history");
+        const activeOrOverdue = (hist.records || []).filter((r) => r.status !== "returned");
+        const overdue = activeOrOverdue.filter((r) => r.status === "overdue");
+        if (activeOrOverdue.length > 0) {
+          const badge = document.getElementById("notifBadge");
+          badge.textContent = activeOrOverdue.length;
+          badge.classList.remove("d-none");
+          document.getElementById("notifList").innerHTML = activeOrOverdue
+            .slice(0, 4)
+            .map(
+              (r) =>
+                `<div class="py-1 border-bottom" style="border-color: var(--border-glass) !important;">
+                  <div class="fw-medium text-truncate">${escapeHtml(r.book_title)}</div>
+                  <div class="${r.status === "overdue" ? "text-danger" : "text-secondary"}">
+                    ${r.status === "overdue" ? "Overdue!" : "Due"} ${formatDate(r.due_date)}
+                  </div>
+                </div>`
+            )
+            .join("");
+        }
+      } catch {}
+    });
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

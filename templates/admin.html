@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Admin Panel — Smart Library AI Agent{% endblock %}
+{% block page_title %}Administrator Control Panel{% endblock %}
+
+{% block content %}
+<div id="adminDenied" class="glass-card p-5 text-center d-none">
+  <i class="bi bi-shield-exclamation text-danger fs-1"></i>
+  <h5 class="fw-bold mt-2">Administrator Access Required</h5>
+  <p class="text-secondary small">Please sign in with an administrator account to access system controls.</p>
+</div>
+
+<div id="adminContent" class="d-none">
+  <div class="row g-3 mb-4">
+    <div class="col-md-5">
+      <div class="glass-card p-3 h-100">
+        <h6 class="fw-semibold mb-3">Manage Book Categories</h6>
+        <form id="catForm" class="d-flex gap-2 mb-3">
+          <input type="text" class="form-control form-control-sm" id="catName" placeholder="New category name" required />
+          <button type="submit" class="btn btn-violet btn-sm">Add</button>
+        </form>
+        <div id="catList" class="d-flex flex-wrap gap-2"></div>
+      </div>
+    </div>
+
+    <div class="col-md-7">
+      <div class="glass-card p-3 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-semibold mb-0 text-danger"><i class="bi bi-exclamation-octagon me-1"></i>Overdue Borrowing Records</h6>
+          <a href="/borrowing" class="small text-decoration-none" style="color: var(--accent-primary);">Manage All</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-glass table-sm">
+            <thead>
+              <tr><th>Book</th><th>Student</th><th>Due Date</th></tr>
+            </thead>
+            <tbody id="overdueTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="glass-card p-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="fw-semibold mb-0">Recent AI Agent & System Events</h6>
+      <a href="/activities" class="small text-decoration-none" style="color: var(--accent-primary);">Full Activity Monitor</a>
+    </div>
+    <div id="adminEvents"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadAdminOverview() {
+  if (!Auth.isAdmin()) {
+    document.getElementById("adminDenied").classList.remove("d-none");
+    return;
+  }
+  document.getElementById("adminContent").classList.remove("d-none");
+
+  try {
+    const res = await apiRequest("/api/admin/overview");
+    document.getElementById("catList").innerHTML = (res.categories || [])
+      .map((c) => `<span class="badge bg-primary bg-opacity-25 text-primary p-2">${escapeHtml(c.name)} (${c.book_count})</span>`)
+      .join("");
+
+    document.getElementById("overdueTable").innerHTML = (res.overdue_records || []).length
+      ? res.overdue_records
+          .map(
+            (r) => `<tr>
+              <td class="fw-medium small">${escapeHtml(r.book_title)}</td>
+              <td class="small">${escapeHtml(r.student_name)} (${escapeHtml(r.student_id)})</td>
+              <td class="small text-danger">${formatDate(r.due_date)}</td>
+            </tr>`
+          )
+          .join("")
+      : `<tr><td colspan="3" class="text-secondary small">No overdue books.</td></tr>`;
+
+    document.getElementById("adminEvents").innerHTML = (res.recent_activities || []).length
+      ? res.recent_activities
+          .map(
+            (a) => `<div class="p-2 border-bottom small d-flex justify-content-between" style="border-color: var(--border-glass) !important;">
+              <span><strong>${escapeHtml(a.user_name)}:</strong> ${escapeHtml(a.query)} <span class="badge bg-primary bg-opacity-25 text-primary font-mono">${escapeHtml(a.intent)}</span></span>
+              <span class="text-secondary">${a.duration_ms} ms</span>
+            </div>`
+          )
+          .join("")
+      : `<div class="text-secondary small">No recent events.</div>`;
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadAdminOverview();
+  document.getElementById("catForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest("/api/books/categories", {
+        method: "POST",
+        body: JSON.stringify({ name: document.getElementById("catName").value.trim() }),
+      });
+      document.getElementById("catName").value = "";
+      showToast("Category added!");
+      loadAdminOverview();
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
+});
+</script>
+{% endblock %}

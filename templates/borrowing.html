@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Borrowing Management — Smart Library AI Agent{% endblock %}
+{% block page_title %}Borrowing & Returns{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div class="btn-group" role="group">
+    <button class="btn btn-violet btn-sm" id="tabMyBtn" onclick="switchTab('my')">My Borrowing History</button>
+    <button class="btn btn-glass btn-sm admin-only d-none" id="tabAllBtn" onclick="switchTab('all')">All Student Borrowings</button>
+    <button class="btn btn-glass btn-sm admin-only d-none" id="tabOverdueBtn" onclick="switchTab('overdue')">Overdue Records</button>
+  </div>
+  <select class="form-select form-select-sm" style="width: 170px;" id="statusFilter" onchange="loadRecords()">
+    <option value="all">All Statuses</option>
+    <option value="active">Active</option>
+    <option value="overdue">Overdue</option>
+    <option value="returned">Returned</option>
+  </select>
+</div>
+
+<div class="glass-card p-3">
+  <div class="table-responsive">
+    <table class="table table-glass">
+      <thead>
+        <tr>
+          <th>Book Title</th>
+          <th class="col-student d-none">Student</th>
+          <th>Borrowed Date</th>
+          <th>Due Date</th>
+          <th>Return Date</th>
+          <th>Status</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody id="borrowingTableBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentTab = "my";
+
+function switchTab(tab) {
+  currentTab = tab;
+  ["tabMyBtn", "tabAllBtn", "tabOverdueBtn"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.className = el.className.replace("btn-violet", "btn-glass");
+  });
+  const activeId = tab === "my" ? "tabMyBtn" : tab === "all" ? "tabAllBtn" : "tabOverdueBtn";
+  document.getElementById(activeId).className = document.getElementById(activeId).className.replace("btn-glass", "btn-violet");
+  loadRecords();
+}
+
+async function loadRecords() {
+  const status = document.getElementById("statusFilter").value;
+  let url = `/api/borrowing/my-history?status=${status}`;
+  if (currentTab === "all") url = `/api/borrowing/all?status=${status}`;
+  if (currentTab === "overdue") url = `/api/borrowing/overdue`;
+
+  const showStudent = currentTab !== "my";
+  document.querySelectorAll(".col-student").forEach((el) => el.classList.toggle("d-none", !showStudent));
+
+  try {
+    const res = await apiRequest(url);
+    const rows = res.records || [];
+    const tbody = document.getElementById("borrowingTableBody");
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="text-center text-secondary py-4">No borrowing records found.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows
+      .map((r) => {
+        const badge = r.status === "returned" ? "success" : r.status === "overdue" ? "danger" : "info";
+        return `<tr>
+          <td>
+            <div class="fw-semibold">${escapeHtml(r.book_title)}</div>
+            <div class="small text-secondary">${escapeHtml(r.book_author)}</div>
+          </td>
+          ${showStudent ? `<td>${escapeHtml(r.student_name)}<div class="small text-secondary">${escapeHtml(r.student_id)}</div></td>` : ""}
+          <td class="small">${formatDate(r.borrow_date)}</td>
+          <td class="small">${formatDate(r.due_date)}</td>
+          <td class="small">${formatDate(r.return_date)}</td>
+          <td><span class="badge text-bg-${badge} text-uppercase">${escapeHtml(r.status)}</span></td>
+          <td class="text-end">
+            ${r.status !== "returned" ? `<button class="btn btn-violet btn-sm" onclick="returnBook('${r.id}')">Return</button>` : `<span class="text-secondary small">Completed</span>`}
+          </td>
+        </tr>`;
+      })
+      .join("");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function returnBook(id) {
+  try {
+    await apiRequest(`/api/borrowing/return/${id}`, { method: "POST" });
+    showToast("Book returned successfully!");
+    loadRecords();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", loadRecords);
+</script>
+{% endblock %}
