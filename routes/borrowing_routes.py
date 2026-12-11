@@ -27,7 +27,10 @@ def borrow_book():
         record = borrowing_service.borrow_book_atomic(user_id=user_id, book_id=book_id, days=days)
         return jsonify({"message": "Book borrowed successfully.", "record": record}), 201
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        msg = str(exc)
+        if "Authenticated student account not found" in msg:
+            return jsonify({"error": "Session expired or database was reset. Please sign in again."}), 401
+        return jsonify({"error": msg}), 400
 
 
 @borrowing_bp.post("/return/<borrowing_id>")
